@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Rastro Arcane</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b0718;color:#fff;font-family:system-ui,sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:14px;padding:24px;text-align:center;background:#0b0718}
+h1{margin:0;color:#c9a6ff;letter-spacing:3px}
+button{font-size:1.2rem;padding:14px 28px;border:0;border-radius:30px;background:#7b3ff2;color:#fff}
+#hud{position:fixed;left:0;right:0;bottom:env(safe-area-inset-bottom,0);padding:12px;text-align:center;text-shadow:0 0 6px #000}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="menu">
+<h1>RASTRO ARCANE</h1>
+<p>O poder está nas suas mãos.</p>
+<p>✊ Feche a mão e empurre: fogo<br>✋ Palma aberta: escudo<br>✌️ Dois dedos: raio</p>
+<p><small>Jogue parado, em lugar livre, com um adulto por perto.</small></p>
+<button id="go">Começar</button>
+<p id="msg"></p>
+</div>
+<div id="hud"></div>
+<script type="module">
+const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d'),video=document.createElement('video');
+video.playsInline=true;video.muted=true;
+const V='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14';
+let detector,audio,parts=[],balls=[],hands=[],hist=[{},{}],last=-1;
+
+function sound(freq,end,dur,type){
+  const o=audio.createOscillator(),v=audio.createGain(),t=audio.currentTime;
+  o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(end,t+dur);
+  v.gain.setValueAtTime(.12,t);v.gain.exponentialRampToValueAtTime(.001,t+dur);
+  o.connect(v).connect(audio.destination);o.start();o.stop(t+dur);
+}
+
+$('go').onclick=async()=>{
+  $('go').disabled=true;
+  audio=new AudioContext();
+  try{
+    $('msg').textContent='Abrindo a câmera…';
+    video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480}});
+    await video.play();
+    $('msg').textContent='Despertando a magia…';
+    const {HandLandmarker,FilesetResolver}=await import(V+'/vision_bundle.mjs');
+    const files=await FilesetResolver.forVisionTasks(V+'/wasm');
+    detector=await HandLandmarker.createFromOptions(files,{
+      baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},
+      runningMode:'VIDEO',numHands:2});
+    $('menu').style.display='none';
+    requestAnimationFrame(loop);
+  }catch(e){
+    $('msg').textContent='Não funcionou ('+e.name+'). Abra pelo link https no Chrome ou Safari e permita a câmera.';
+    $('go').disabled=false;
+  }
+};
+
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function spark(x,y,color,n,speed,size){
+  for(let i=0;i<n;i++){const a=Math.random()*7,s=Math.random()*speed;
+    parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color,size:Math.random()*size+2});}
+}
+function glow(x,y,r,color){
+  const gr=g.createRadialGradient(x,y,0,x,y,r);
+  gr.addColorStop(0,'#fff');gr.addColorStop(.35,color);gr.addColorStop(1,'transparent');
+  g.fillStyle=gr;g.beginPath();g.arc(x,y,r,0,7);g.fill();
+}
+function bolt(a,dx,dy,len){
+  g.beginPath();g.moveTo(a.x,a.y);
+  for(let i=1;i<=12;i++){const d=len*i/12,j=(Math.random()-.5)*45;
+    g.lineTo(a.x+dx*d-dy*j,a.y+dy*d+dx*j);}
+  g.strokeStyle='#59d8ff';g.lineWidth=10;g.stroke();
+  g.strokeStyle='#fff';g.lineWidth=3;g.stroke();
+}
+
+function cast(p,h,now){
+  const wrist=p[0],size=dist(wrist,p[9]),center=p[9];
+  const up=[8,12,16,20].map(t=>dist(p[t],wrist)>dist(p[t-2],wrist)*1.15);
+  const n=up.filter(Boolean).length;
+  if(n===0){
+    h.log=(h.log||[]).filter(s=>now-s.t<500);
+    h.log.push({t:now,size});
+    glow(center.x,center.y,size*(.9+Math.random()*.15),'#ff6a00');
+    spark(center.x,center.y,'#ffb020',3,3,6);
+    if(size>Math.min(...h.log.map(s=>s.size))*1.25&&now-(h.shot||0)>900){
+      h.shot=now;h.log=[];
+      balls.push({x:center.x,y:center.y,r:size,life:1});
+      sound(300,40,.7,'sawtooth');
+    }
+    return '🔥 Fogo carregando: empurre!';
+  }
+  h.log=[];
+  if(n>=4){
+    const r=size*2;
+    g.strokeStyle='#8f7bff';g.lineWidth=5;
+    for(const k of [1,.75,.5]){g.beginPath();g.arc(center.x,center.y,r*k,0,7);g.stroke();}
+    for(let i=0;i<8;i++){const a=now/600+i*Math.PI/4;
+      glow(center.x+Math.cos(a)*r,center.y+Math.sin(a)*r,12,'#b69cff');}
+    if(h.mode!=='s')sound(200,600,.4,'sine');
+    h.mode='s';return '🛡️ Escudo arcano';
+  }
+  if(up[0]&&up[1]&&n===2){
+    const tip={x:(p[8].x+p[12].x)/2,y:(p[8].y+p[12].y)/2},l=dist(tip,center)||1;
+    bolt(tip,(tip.x-center.x)/l,(tip.y-center.y)/l,Math.max(c.width,c.height));
+    spark(tip.x,tip.y,'#9ff0ff',4,8,3);
+    if(now-(h.zap||0)>150){h.zap=now;sound(900+Math.random()*600,100,.15,'square');}
+    h.mode='r';return '⚡ Raio elétrico';
+  }
+  h.mode='';return '';
+}
+
+function loop(now){
+  requestAnimationFrame(loop);
+  const W=c.width=innerWidth,H=c.height=innerHeight,vw=video.videoWidth,vh=video.videoHeight;
+  if(!vw)return;
+  const s=Math.max(W/vw,H/vh),w=vw*s,h=vh*s,ox=(W-w)/2,oy=(H-h)/2;
+  g.save();g.translate(W,0);g.scale(-1,1);g.drawImage(video,ox,oy,w,h);g.restore();
+  if(video.currentTime!==last){
+    last=video.currentTime;
+    hands=detector.detectForVideo(video,now).landmarks;
+  }
+  g.globalCompositeOperation='lighter';
+  const names=hands.map((lm,i)=>cast(lm.map(q=>({x:W-(ox+q.x*w),y:oy+q.y*h})),hist[i],now));
+  balls=balls.filter(b=>b.life>0);
+  for(const b of balls){
+    b.life-=.025;b.x+=(W/2-b.x)*.05;b.y+=(H/2-b.y)*.05;
+    const r=b.r*(1+(1-b.life)*2.5);
+    glow(b.x,b.y,r,'#ff4500');spark(b.x,b.y,'#ff8c1a',8,9,8);
+    if(b.life<=0){spark(b.x,b.y,'#ffd000',120,18,10);sound(120,30,.5,'triangle');}
+  }
+  parts=parts.filter(p=>p.life>0).slice(-600);
+  for(const p of parts){
+    p.x+=p.vx;p.y+=p.vy;p.life-=.035;
+    g.globalAlpha=Math.max(p.life,0);g.fillStyle=p.color;
+    g.beginPath();g.arc(p.x,p.y,p.size,0,7);g.fill();
+  }
+  g.globalAlpha=1;g.globalCompositeOperation='source-over';
+  $('hud').textContent=names.filter(Boolean).join(' • ')||(hands.length?'Faça um gesto':'Mostre sua mão para a câmera');
+}
+</script>
+</body>
+</html>

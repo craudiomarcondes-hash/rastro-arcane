@@ -50,7 +50,7 @@ button{font-size:1.2rem;padding:14px 28px;border:0;border-radius:30px;background
 #help{display:none;position:fixed;left:12px;right:70px;top:110px;z-index:4;background:#140a2acc;border:1px solid #9b5cff;border-radius:14px;padding:12px;font-size:.95rem;line-height:1.6}
 #room{display:none;position:fixed;left:12px;right:70px;top:40%;z-index:4;background:#140a2aee;border:1px solid #9b5cff;border-radius:14px;padding:12px;text-align:center}
 #room button{font-size:1rem;padding:8px 18px;margin:6px}#code{width:6em;font-size:1.1rem;padding:6px;text-align:center}
-#shop{top:calc(56px + env(safe-area-inset-top,0px));gap:6px}
+#shop{top:calc(56px + env(safe-area-inset-top,0px));gap:5px}
 #shop button{width:40px;height:40px;padding:0;font-size:1rem;background:#140a2a66;box-shadow:none}
 #potion{font-size:.75rem!important}
 #room{left:50%;right:auto;transform:translateX(-50%);width:230px;top:auto;bottom:110px;background:#140a2a88;border-color:#9b5cff66;padding:8px;font-size:.8rem}
@@ -85,18 +85,18 @@ button{font-size:1.2rem;padding:14px 28px;border:0;border-radius:30px;background
 <div id="portal"><span>🧙</span></div>
 <h1>RASTRO ARCANE</h1>
 <p>Desafie um amigo para um duelo de magia.<br><b>O poder está nas suas mãos.</b></p>
-<p>✊ Feche a mão e empurre: fogo<br>✋ Palma aberta: escudo<br>✌️ Dois dedos: raio<br>🤟 Três dedos: cura<br>👐 Duas mãos juntas e afastar: esfera<br>💡 Toque numa lâmpada: Luz Arcana</p>
+<p>✊ Feche a mão e empurre: fogo<br>✋ Palma aberta: escudo<br>✌️ Dois dedos: raio<br>🤟 Três dedos: cura<br>Só mindinho: invisível<br>🤘 Indicador e mindinho: tornado<br>Anelar e mindinho: prisão<br>✨ Botão: teleporte<br>👐 Duas mãos juntas e afastar: esfera<br>💡 Toque numa lâmpada: Luz Arcana</p>
 <p><small>Jogue parado, em lugar livre, com um adulto por perto.</small></p>
 <button id="go">Câmera frontal</button>
 <button id="back">Câmera traseira</button>
-<small>Versão 20</small>
+<small>Versão 21</small>
 <p id="msg"></p>
 <button id="retry">Tentar de novo</button>
 </div>
 <div id="hud"></div>
 <div id="room"><b>Duelo com amigo</b><br><button id="create">Criar sala</button><br><input id="code" inputmode="numeric" maxlength="6" placeholder="Código"> <button id="join">Entrar</button><div id="state">Jogue só com quem você conhece.</div></div>
-<div id="help">✊ Fechar e empurrar: fogo<br>✋ Palma aberta: escudo<br>✌️ Dois dedos: raio<br>☝️ Um dedo parado: lança de gelo<br>🤟 Três dedos: cura<br>👐 Juntar e afastar as mãos: esfera<br>💡 Toque numa lâmpada: luz virtual<br><small>Jogue parado, em lugar livre. Toque aqui para fechar.</small></div>
-<div id="shop"><button id="potion">🧪 30</button> <button id="staff" hidden>🪄 100</button> <button id="night">🌙</button><button id="flip">🔄</button><button id="duo">👥</button><button id="snd">🔊</button></div>
+<div id="help">✊ Fechar e empurrar: fogo<br>✋ Palma aberta: escudo<br>✌️ Dois dedos: raio<br>☝️ Um dedo parado: lança de gelo<br>🤟 Três dedos: cura<br>Só mindinho: invisível<br>🤘 Indicador e mindinho: tornado<br>Anelar e mindinho: prisão<br>✨ Botão: teleporte<br>👐 Juntar e afastar as mãos: esfera<br>💡 Toque numa lâmpada: luz virtual<br><small>Jogue parado, em lugar livre. Toque aqui para fechar.</small></div>
+<div id="shop"><button id="potion">🧪 30</button> <button id="staff" hidden>🪄 100</button> <button id="night">🌙</button><button id="flip">🔄</button><button id="duo">👥</button><button id="snd">🔊</button><button id="tp">✨</button></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module">
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d'),video=document.createElement('video');
@@ -124,6 +124,37 @@ const SFX={
   shield(){sound(220,222,.9,'sine');sound(330,332,.9,'triangle');sound(200,600,.3,'sine');},
   heal(){[523,659,784,1047].forEach((f,i)=>later(i*130,()=>sound(f,f,.7,'sine')));}
 };
+let twist=null;
+function blink(now){
+  if(G.en<30||G.over||now<(G.blink||0)+2500){G.msg='Teleporte indisponível';return;}
+  G.en-=30;G.blink=now;const x=innerWidth/2,y=innerHeight*.65;
+  boom(x,y,'#d9a6ff');spark(x,y,'#fff',90,22,5);sound(1800,120,.4,'sine');later(400,()=>sound(120,1600,.4,'sine'));
+  G.msg='Teleporte: esquiva por 1,5 s';
+}
+function special(kind,now){
+  if(G.over||G.dead)return false;
+  const cost={inv:40,tor:40,cage:35}[kind];
+  if(G.en<cost){G.msg='Sem energia';return false;}
+  if(kind!=='inv'&&!(conn&&conn.open)){G.msg='Entre numa sala para usar';return false;}
+  G.en-=cost;
+  if(kind==='inv'){G.inv=now+5000;send({t:'inv'});[1500,1100,800,500].forEach((f,i)=>later(i*90,()=>sound(f,f*.6,.5,'sine')));G.msg='Invisível por 5 s';}
+  if(kind==='tor'){twist=now;noise(2,500,1);sound(70,220,2,'sawtooth');[500,1000,1500].forEach(t=>later(t,()=>damage(60,'#7dffea',performance.now())));G.msg='Tornado!';}
+  if(kind==='cage'){G.cage=now+3000;send({t:'lock'});SFX.shield();noise(.4,1800,.8);G.msg='Inimigo preso por 3 s';}
+  return true;
+}
+function specialFx(now){
+  if(twist&&now-twist<2000){
+    for(let i=0;i<14;i++){const y=G.y+G.R*1.2-i*G.R*.18,rx=G.R*(.25+i*.09),a=now/90+i;
+      g.strokeStyle=i%2?'#7dffea':'#fff';g.lineWidth=3;g.beginPath();g.ellipse(G.x+Math.sin(now/200+i*.4)*12,y,rx,rx*.22,0,a,a+4);g.stroke();
+      spark(G.x+Math.cos(a)*rx,y,'#bffff2',1,4,3);}
+  }
+  if(now<(G.cage||0)){
+    g.strokeStyle='#c98bff';g.lineWidth=4;
+    for(let i=0;i<8;i++){const x=G.x+Math.cos(i*Math.PI/4+now/900)*G.R*1.15;g.beginPath();g.moveTo(x,G.y-G.R*1.2);g.lineTo(x,G.y+G.R*1.2);g.stroke();}
+    for(const d of [-1.2,1.2]){g.beginPath();g.ellipse(G.x,G.y+d*G.R,G.R*1.15,G.R*.25,0,0,7);g.stroke();}
+  }
+  if(now<(G.inv||0))for(let i=0;i<4;i++)spark(Math.random()*innerWidth,Math.random()*innerHeight,'#cfe9ff',1,2,3);
+}
 function iceFx(now){
   for(const q of ices){
     q.t=Math.min(1,(now-q.start)/450);const tx=G.x,ty=G.y,x=q.x+(tx-q.x)*q.t,y=q.y+(ty-q.y)*q.t,a=Math.atan2(ty-q.y,tx-q.x);
@@ -167,6 +198,7 @@ $('create').onclick=()=>room();
 $('join').onclick=()=>{const v=$('code').value.trim();if(/^\d{6}$/.test(v))room(v);else say('Digite os 6 números');};
 $('retry').onclick=()=>{$('menu').style.display='none';$('go').onclick();};
 $('snd').onclick=()=>{vol=vol===1?.4:vol?0:1;if(bus)bus.master.gain.value=vol;$('snd').textContent=vol===1?'🔊':vol?'🔉':'🔇';};
+$('tp').onclick=()=>blink(performance.now());
 $('duo').onclick=()=>{const r=$('room').style;r.display=r.display==='none'?'block':'none';};
 $('flip').onclick=async()=>{
   const next=facing==='user'?'environment':'user';
@@ -257,6 +289,15 @@ function cast(p,h,now){
   const up=[8,12,16,20].map(t=>dist(p[t],wrist)>dist(p[t-2],wrist)*1.15);
   const n=up.filter(Boolean).length;
   glow(wrist.x,wrist.y,size*.5,MC);spark(center.x,center.y,MC,1,4,4);
+  if(now<(G.locked||0)){h.mode='';return '⛓️ Preso!';}
+  const combo=up.map(Number).join(''),kind={'0001':'inv','1001':'tor','0011':'cage'}[combo];
+  if(kind){
+    if(h.mode!==kind){h.mode=kind;h.since=now;h.done=false;}
+    const k=Math.min(1,(now-h.since)/700);
+    g.strokeStyle=MC;g.lineWidth=5;g.beginPath();g.arc(center.x,center.y,size*1.6,-Math.PI/2,-Math.PI/2+k*2*Math.PI);g.stroke();
+    if(k===1&&!h.done){h.done=true;special(kind,now);}
+    return {inv:'👻 Invisibilidade',tor:'🌪️ Tornado',cage:'⛓️ Prisão de energia'}[kind];
+  }
   if(n===0){
     h.log=(h.log||[]).filter(s=>now-s.t<500);
     h.log.push({t:now,size});
@@ -311,7 +352,7 @@ let S={lv:1,xp:0,coins:0,staff:0},night=false,lamp=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('rastro')));}catch(e){}
 const save=()=>{try{localStorage.setItem('rastro',JSON.stringify(S));}catch(e){}};
 const maxHp=()=>800+S.lv*200;
-function reset(){Object.assign(G,{hp:1000,max:1000,me:1000,en:100,x:0,y:0,R:60,hit:0,guard:0,dead:0,over:0,shield:0,next:0,orbs:[],txt:[],flash:0,color:'#fff',t:0,msg:'Crie uma sala ou entre na do amigo'});balls=[];}
+function reset(){Object.assign(G,{inv:0,rinv:0,cage:0,locked:0,blink:-9999,hp:1000,max:1000,me:1000,en:100,x:0,y:0,R:60,hit:0,guard:0,dead:0,over:0,shield:0,next:0,orbs:[],txt:[],flash:0,color:'#fff',t:0,msg:'Crie uma sala ou entre na do amigo'});balls=[];}
 reset();
 function noise(dur,freq,vol){
   const n=audio.sampleRate*dur|0,buf=audio.createBuffer(1,n,audio.sampleRate),d=buf.getChannelData(0);
@@ -332,6 +373,10 @@ function damage(base,color){
 function receive(m){
   if(!m)return;
   const now=performance.now();
+  if(m.t==='inv')G.rinv=now+5000;
+  if(m.t==='lock'&&!G.over){G.locked=now+3000;G.msg='Você foi preso por 3 s!';noise(.4,1800,.8);}
+  if(m.t==='miss')G.msg='Seu ataque não acertou!';
+  if(m.t==='hit'&&(now<(G.inv||0)||now-(G.blink||-9999)<1500)){send({t:'miss'});return;}
   if(m.t==='hit'&&!G.over&&!G.dead){
     ({'#ff8c1a':SFX.boom,'#59d8ff':SFX.zap,'#bff4ff':SFX.shatter}[m.c]||SFX.boom)();
     const d=Math.min(Math.max(Number(m.d)||0,0),400);
@@ -371,7 +416,7 @@ function oval(x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,
 function enemy(now,W,H){
   const R=G.R=Math.min(W,H)*.19;G.x=W/2;G.y=H*.28;
   if(!conn||!conn.open||!rv.videoWidth)return;
-  g.save();g.beginPath();g.arc(G.x,G.y,R,0,7);g.clip();
+  g.save();g.globalAlpha=now<(G.rinv||0)?.12:1;g.beginPath();g.arc(G.x,G.y,R,0,7);g.clip();
   const k=2*R/Math.min(rv.videoWidth,rv.videoHeight),w=rv.videoWidth*k,h=rv.videoHeight*k;
   g.drawImage(rv,G.x-w/2,G.y-h/2,w,h);g.restore();
   g.strokeStyle=now<G.guard?'#7dffea':'#ff3d6e';g.lineWidth=now<G.guard?10:4;g.beginPath();g.arc(G.x,G.y,R,0,7);g.stroke();
@@ -455,7 +500,11 @@ function loop(now){
   if(!vw)return;
   const s=Math.max(W/vw,H/vh),w=vw*s,h=vh*s,ox=(W-w)/2,oy=(H-h)/2;
   g.save();if(shake>.5){g.translate((Math.random()-.5)*shake,(Math.random()-.5)*shake);shake*=.85;}
-  g.save();if(facing==='user'){g.translate(W,0);g.scale(-1,1);}g.drawImage(video,ox,oy,w,h);g.restore();g.restore();
+  g.save();if(facing==='user'){g.translate(W,0);g.scale(-1,1);}g.drawImage(video,ox,oy,w,h);
+  if(now<(G.inv||0)&&video.videoWidth){const sh=vh/24;g.globalAlpha=.55;
+    for(let i=0;i<24;i++)g.drawImage(video,0,i*sh,vw,sh,ox+Math.sin(now/120+i*.7)*18,oy+i*h/24,w,h/24);
+    g.globalAlpha=1;g.fillStyle='rgba(90,150,255,.18)';g.fillRect(ox,oy,w,h);}
+  g.restore();g.restore();
   if(detector&&video.currentTime!==last){
     last=video.currentTime;
     hands=detector.detectForVideo(video,now).landmarks;
@@ -480,7 +529,7 @@ function loop(now){
     g.globalAlpha=Math.max(p.life,0);g.fillStyle=p.color;
     g.beginPath();g.arc(p.x,p.y,p.size,0,7);g.fill();
   }
-  effects();iceFx(now);
+  effects();iceFx(now);specialFx(now);
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
   if(detector)combat(now,W,H);
   $('hud').textContent=G.over?'':!detector?'Despertando a magia…':names.filter(Boolean).join(' • ');

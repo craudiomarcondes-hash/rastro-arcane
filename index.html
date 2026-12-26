@@ -50,6 +50,14 @@ button{font-size:1.2rem;padding:14px 28px;border:0;border-radius:30px;background
 #help{display:none;position:fixed;left:12px;right:70px;top:110px;z-index:4;background:#140a2acc;border:1px solid #9b5cff;border-radius:14px;padding:12px;font-size:.95rem;line-height:1.6}
 #room{display:none;position:fixed;left:12px;right:70px;top:40%;z-index:4;background:#140a2aee;border:1px solid #9b5cff;border-radius:14px;padding:12px;text-align:center}
 #room button{font-size:1rem;padding:8px 18px;margin:6px}#code{width:6em;font-size:1.1rem;padding:6px;text-align:center}
+#shop{top:calc(56px + env(safe-area-inset-top,0px));gap:6px}
+#shop button{width:40px;height:40px;padding:0;font-size:1rem;background:#140a2a66;box-shadow:none}
+#potion{font-size:.75rem!important}
+#room{left:50%;right:auto;transform:translateX(-50%);width:230px;top:auto;bottom:110px;background:#140a2a88;border-color:#9b5cff66;padding:8px;font-size:.8rem}
+#room button{font-size:.8rem;padding:5px 12px;margin:3px;box-shadow:none;background:#7b3ff2bb}
+#code{width:5.5em;font-size:.85rem;padding:4px;background:#ffffffcc;border:0;border-radius:6px}
+#help{background:#140a2a88;border-color:#9b5cff66;font-size:.75rem;line-height:1.4;right:56px;top:84px;padding:8px}
+#hud{font-size:.8rem;padding:8px;opacity:.8}
 </style>
 </head>
 <body>
@@ -81,14 +89,14 @@ button{font-size:1.2rem;padding:14px 28px;border:0;border-radius:30px;background
 <p><small>Jogue parado, em lugar livre, com um adulto por perto.</small></p>
 <button id="go">Câmera frontal</button>
 <button id="back">Câmera traseira</button>
-<small>Versão 18</small>
+<small>Versão 19</small>
 <p id="msg"></p>
 <button id="retry">Tentar de novo</button>
 </div>
 <div id="hud"></div>
 <div id="room"><b>Duelo com amigo</b><br><button id="create">Criar sala</button><br><input id="code" inputmode="numeric" maxlength="6" placeholder="Código"> <button id="join">Entrar</button><div id="state">Jogue só com quem você conhece.</div></div>
 <div id="help">✊ Fechar e empurrar: fogo<br>✋ Palma aberta: escudo<br>✌️ Dois dedos: raio<br>🤟 Três dedos: cura<br>👐 Juntar e afastar as mãos: esfera<br>💡 Toque numa lâmpada: luz virtual<br><small>Jogue parado, em lugar livre. Toque aqui para fechar.</small></div>
-<div id="shop"><button id="potion">🧪 30</button> <button id="staff" hidden>🪄 100</button> <button id="night">🌙</button><button id="flip">🔄</button></div>
+<div id="shop"><button id="potion">🧪 30</button> <button id="staff" hidden>🪄 100</button> <button id="night">🌙</button><button id="flip">🔄</button><button id="duo">👥</button></div>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module">
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d'),video=document.createElement('video');
@@ -125,6 +133,7 @@ $('help').onclick=()=>$('help').style.display='none';
 $('create').onclick=()=>room();
 $('join').onclick=()=>{const v=$('code').value.trim();if(/^\d{6}$/.test(v))room(v);else say('Digite os 6 números');};
 $('retry').onclick=()=>{$('menu').style.display='none';$('go').onclick();};
+$('duo').onclick=()=>{const r=$('room').style;r.display=r.display==='none'?'block':'none';};
 $('flip').onclick=async()=>{
   const next=facing==='user'?'environment':'user';
   try{
@@ -343,6 +352,9 @@ function bar(y,v,max,color,label,W){
   const t=label+'  '+Math.ceil(v)+'/'+max;g.strokeText(t,(x0+x1)/2,cy-14);g.fillStyle='#fff';g.fillText(t,(x0+x1)/2,cy-14);
   g.restore();
 }
+function mini(y,v,max,color,label,W){
+  g.save();g.globalAlpha=.65;g.translate(0,y);g.scale(.72,.72);bar(8,v,max,color,label,W*.8);g.restore();
+}
 function combat(now,W,H){
   const dt=Math.min(now-(G.t||now),100)/1000;G.t=now;
   const on=!G.dead&&!G.over;
@@ -353,8 +365,11 @@ function combat(now,W,H){
   g.font='bold 24px system-ui';g.textAlign='center';
   for(const t of G.txt){t.y-=50*dt;t.life-=dt;g.fillStyle=t.color;g.fillText(t.v,t.x,t.y);}
   G.txt=G.txt.filter(t=>t.life>0);
-  bar(48,G.hp,G.max,'#ff3d6e','Amigo',W);bar(H-112,G.me,1000,'#19f0b4','Sua vida',W);bar(H-68,G.en,100,'#2fd8ff','Energia',W);
-  g.font='bold 15px system-ui';g.fillStyle='#fff';g.fillText(G.msg,W/2,92);g.fillText('Nível '+S.lv+'  •  🪙 '+S.coins,W/2,H-142);
+  if(conn&&conn.open)mini(12,G.hp,G.max,'#ff3d6e','Amigo',W);mini(H-96,G.me,1000,'#19f0b4','Sua vida',W);mini(H-62,G.en,100,'#2fd8ff','Energia',W);
+  if(G.msg!==G.shown){G.shown=G.msg;G.since=now;}
+  g.save();g.textAlign='center';g.font='13px system-ui';
+  if(G.msg&&now-G.since<3000){const tw=Math.min(g.measureText(G.msg).width+20,W-20);g.fillStyle='rgba(0,0,0,.4)';g.fillRect((W-tw)/2,52,tw,22);g.fillStyle='#fff';g.fillText(G.msg,W/2,68,W-30);}
+  g.globalAlpha=.6;g.textAlign='right';g.font='11px system-ui';g.fillStyle='#fff';g.fillText('Nv '+S.lv+'  🪙 '+S.coins,W-10,H-74);g.restore();
   if(G.over){
     g.save();g.fillStyle='rgba(0,0,0,'+Math.min(.85,(now-G.over)/900)+')';g.fillRect(0,0,W,H);
     g.textAlign='center';g.fillStyle='#ff3d6e';g.font='900 '+Math.min(52,W*.13)+'px system-ui';g.fillText('SE FERROU!',W/2,H*.48);
@@ -362,7 +377,7 @@ function combat(now,W,H){
     $('hud').textContent='';
   }
 }
-c.onclick=e=>{if((G.dead&&performance.now()-G.dead>1500)||(G.over&&performance.now()-G.over>1500)){reset();send({t:'again'});}else if(e.clientY>110&&e.clientY<innerHeight-140)lamp={x:e.clientX,y:e.clientY,t:0};};
+c.onclick=e=>{if((G.dead&&performance.now()-G.dead>1500)||(G.over&&performance.now()-G.over>1500)){reset();send({t:'again'});}else if(e.clientY>110&&e.clientY<innerHeight-140)lamp=lamp?null:{x:e.clientX,y:e.clientY,t:0};};
 $('potion').onclick=()=>{if(S.coins<30||G.me>=1000||G.over){G.msg='Poção: 30 moedas, com vida incompleta';return;}S.coins-=30;G.me=Math.min(1000,G.me+300);send({t:'hp',v:G.me});save();G.msg='Poção: +300 de vida';};
 $('staff').onclick=()=>{if(S.staff||S.coins<100){G.msg=S.staff?'Você já tem o cajado':'Cajado: 100 moedas';return;}S.coins-=100;S.staff=1;save();G.msg='Cajado comprado: +25% de dano';};
 $('night').onclick=()=>night=!night;
@@ -424,7 +439,7 @@ function loop(now){
   effects();
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
   if(detector)combat(now,W,H);
-  $('hud').textContent=G.over?'':!detector?'Despertando a magia…':names.filter(Boolean).join(' • ')||(hands.length?'Faça um gesto':'Mostre sua mão para a câmera');
+  $('hud').textContent=G.over?'':!detector?'Despertando a magia…':names.filter(Boolean).join(' • ');
 }
 </script>
 </body>

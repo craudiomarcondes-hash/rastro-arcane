@@ -48,11 +48,13 @@ button{font-size:1.2rem;padding:14px 28px;border:0;border-radius:30px;background
 #menu.load>*:not(#msg){display:none}
 #menu{display:none}#menu>*:not(#msg):not(#retry){display:none!important}
 #help{display:none;position:fixed;left:12px;right:70px;top:110px;z-index:4;background:#140a2acc;border:1px solid #9b5cff;border-radius:14px;padding:12px;font-size:.95rem;line-height:1.6}
+#room{display:none;position:fixed;left:12px;right:70px;top:40%;z-index:4;background:#140a2aee;border:1px solid #9b5cff;border-radius:14px;padding:12px;text-align:center}
+#room button{font-size:1rem;padding:8px 18px;margin:6px}#code{width:6em;font-size:1.1rem;padding:6px;text-align:center}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="cine" onclick="this.remove()"><p>🌌<br>Há muito tempo, a magia dormia…</p><p>👁️<br>Até o Guardião Sombrio despertar.</p><p>✋<br>Só quem tem o poder nas mãos pode detê-lo.</p><p>RASTRO ARCANE</p><small>Toque para pular</small></div>
+<div id="cine" onclick="this.remove()"><p>🌌<br>Há muito tempo, a magia dormia…</p><p>👁️<br>Até os magos se desafiarem.</p><p>✋<br>Só o poder das suas mãos decide o duelo.</p><p>RASTRO ARCANE</p><small>Toque para pular</small></div>
 <div id="home"><div id="stage">
 <div class="hero sel" style="left:3.11%;top:25.50%;width:11.24%;height:45.27%"></div>
 <div class="hero" style="left:15.43%;top:25.50%;width:11.24%;height:45.27%"></div>
@@ -74,18 +76,20 @@ button{font-size:1.2rem;padding:14px 28px;border:0;border-radius:30px;background
 <div id="menu">
 <div id="portal"><span>🧙</span></div>
 <h1>RASTRO ARCANE</h1>
-<p>O Guardião Sombrio despertou nas Terras Encantadas.<br><b>O poder está nas suas mãos.</b></p>
+<p>Desafie um amigo para um duelo de magia.<br><b>O poder está nas suas mãos.</b></p>
 <p>✊ Feche a mão e empurre: fogo<br>✋ Palma aberta: escudo<br>✌️ Dois dedos: raio<br>🤟 Três dedos: cura<br>👐 Duas mãos juntas e afastar: esfera<br>💡 Toque numa lâmpada: Luz Arcana</p>
 <p><small>Jogue parado, em lugar livre, com um adulto por perto.</small></p>
 <button id="go">Câmera frontal</button>
 <button id="back">Câmera traseira</button>
-<small>Versão 15</small>
+<small>Versão 18</small>
 <p id="msg"></p>
 <button id="retry">Tentar de novo</button>
 </div>
 <div id="hud"></div>
+<div id="room"><b>Duelo com amigo</b><br><button id="create">Criar sala</button><br><input id="code" inputmode="numeric" maxlength="6" placeholder="Código"> <button id="join">Entrar</button><div id="state">Jogue só com quem você conhece.</div></div>
 <div id="help">✊ Fechar e empurrar: fogo<br>✋ Palma aberta: escudo<br>✌️ Dois dedos: raio<br>🤟 Três dedos: cura<br>👐 Juntar e afastar as mãos: esfera<br>💡 Toque numa lâmpada: luz virtual<br><small>Jogue parado, em lugar livre. Toque aqui para fechar.</small></div>
-<div id="shop"><button id="potion">🧪 30</button> <button id="staff">🪄 100</button> <button id="night">🌙</button><button id="flip">🔄</button></div>
+<div id="shop"><button id="potion">🧪 30</button> <button id="staff" hidden>🪄 100</button> <button id="night">🌙</button><button id="flip">🔄</button></div>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script type="module">
 const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d'),video=document.createElement('video');
 video.playsInline=true;video.muted=true;
@@ -118,6 +122,8 @@ $('bhair').onclick=()=>{hi=(hi+1)%4;dress();$('toast').textContent='Cabelo: '+['
 const bgArt=document.createElement('img');bgArt.alt='';bgArt.src=getComputedStyle($('stage')).backgroundImage.slice(5,-2);
 $('guide').onclick=()=>$('toast').textContent='Toque em Iniciar Aventura';
 $('help').onclick=()=>$('help').style.display='none';
+$('create').onclick=()=>room();
+$('join').onclick=()=>{const v=$('code').value.trim();if(/^\d{6}$/.test(v))room(v);else say('Digite os 6 números');};
 $('retry').onclick=()=>{$('menu').style.display='none';$('go').onclick();};
 $('flip').onclick=async()=>{
   const next=facing==='user'?'environment':'user';
@@ -125,6 +131,7 @@ $('flip').onclick=async()=>{
     if(video.srcObject)video.srcObject.getTracks().forEach(t=>t.stop());
     video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:next,width:640,height:480}});
     await video.play();facing=next;
+    const tx=call&&call.peerConnection&&call.peerConnection.getSenders()[0];if(tx)tx.replaceTrack(video.srcObject.getVideoTracks()[0]);
   }catch(e){G.msg='Não consegui trocar a câmera';
     try{video.srcObject=await navigator.mediaDevices.getUserMedia({video:{facingMode:facing}});await video.play();}catch(x){}}
 };
@@ -144,6 +151,7 @@ $('go').onclick=async()=>{
     detector=await HandLandmarker.createFromOptions(files,{
       baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'},
       runningMode:'VIDEO',numHands:2});
+    $('room').style.display='block';
   }catch(e){
     $('menu').style.display='flex';$('help').style.display='none';video.srcObject&&video.srcObject.getTracks().forEach(t=>t.stop());video.srcObject=null;cancelAnimationFrame(raf);
     $('msg').textContent='Não funcionou ('+e.name+'). Abra pelo link https no Chrome ou Safari e permita a câmera.';
@@ -213,7 +221,7 @@ function cast(p,h,now){
     flame(center.x,center.y,Math.min(size,60)*.4,3);spark(center.x,center.y,'#ffb020',2,4,3);
     if(size>Math.min(...h.log.map(s=>s.size))*1.25&&now-(h.shot||0)>900&&G.en>=15&&!G.dead&&!G.over){
       G.en-=15;noise(.6,500,.5);
-      if(Math.random()<.25)G.guard=now+1300;
+      
       h.shot=now;h.log=[];
       balls.push({x:center.x,y:center.y,r:size,life:1,tx:G.x,ty:G.y});
       sound(300,40,.7,'sawtooth');
@@ -239,7 +247,7 @@ function cast(p,h,now){
   }
   if(n===3){
     glow(center.x,center.y,size*1.3,'#22d36b');spark(center.x,center.y,'#7dffa8',3,4,5);
-    if(G.me<100&&G.en>=1&&!G.over){G.me=Math.min(100,G.me+.3);G.en-=.6;}
+    if(G.me<1000&&G.en>=1&&!G.over){G.me=Math.min(1000,G.me+2);send({t:'hp',v:G.me});G.en-=.6;}
     if(h.mode!=='c')sound(500,900,.6,'sine');
     h.mode='c';return '🌿 Cura da natureza';
   }
@@ -251,7 +259,7 @@ let S={lv:1,xp:0,coins:0,staff:0},night=false,lamp=null;
 try{Object.assign(S,JSON.parse(localStorage.getItem('rastro')));}catch(e){}
 const save=()=>{try{localStorage.setItem('rastro',JSON.stringify(S));}catch(e){}};
 const maxHp=()=>800+S.lv*200;
-function reset(){Object.assign(G,{hp:maxHp(),max:maxHp(),me:100,en:100,x:0,y:0,R:60,hit:0,guard:0,dead:0,over:0,shield:0,next:0,orbs:[],txt:[],flash:0,color:'#fff',t:0,msg:'Derrote o Guardião Sombrio!'});balls=[];}
+function reset(){Object.assign(G,{hp:1000,max:1000,me:1000,en:100,x:0,y:0,R:60,hit:0,guard:0,dead:0,over:0,shield:0,next:0,orbs:[],txt:[],flash:0,color:'#fff',t:0,msg:'Crie uma sala ou entre na do amigo'});balls=[];}
 reset();
 function noise(dur,freq,vol){
   const n=audio.sampleRate*dur|0,buf=audio.createBuffer(1,n,audio.sampleRate),d=buf.getChannelData(0);
@@ -260,77 +268,102 @@ function noise(dur,freq,vol){
   src.buffer=buf;f.type='bandpass';f.frequency.value=freq;v.gain.value=vol;
   src.connect(f).connect(v).connect(audio.destination);src.start();
 }
-function damage(base,color,now){
-  if(G.dead||G.over)return;
-  const crit=Math.random()<.1,guard=now<G.guard;
-  const d=Math.round(base*(1+(S.lv-1)*.1)*(S.staff?1.25:1)*(crit?1.5:1)*(guard?.5:1));
-  G.hp=Math.max(0,G.hp-d);G.hit=now;G.flash=.35;G.color=color;
-  waves.push({x:G.x,y:G.y,r:G.R*.5,life:.7,color});shake=Math.max(shake,base>100?12:4);
-  G.txt.push({x:G.x+(Math.random()-.5)*G.R,y:G.y-G.R,v:(crit?'CRÍTICO ':guard?'Defendido ':'')+'-'+d,color,life:1});
-  spark(G.x,G.y,color,40,12,7);
-  if(!G.hp){G.dead=now;G.orbs=[];S.coins+=50;S.xp+=100;if(S.xp>=S.lv*100){S.xp=0;S.lv++;}save();G.msg='Vitória! +50 moedas. Toque para continuar';spark(G.x,G.y,'#d9a6ff',250,20,10);noise(1.5,200,.8);sound(150,900,1.2,'triangle');}
+let peer=null,conn=null,call=null;
+const rv=document.createElement('video');rv.playsInline=true;rv.muted=true;
+const send=m=>{if(conn&&conn.open)conn.send(m);};
+function damage(base,color){
+  if(!conn||!conn.open||G.dead||G.over)return;
+  const d=Math.round(base*(Math.random()<.1?1.5:1));
+  G.flash=.3;G.color=color;G.txt.push({x:G.x,y:G.y-G.R,v:'-'+d,color,life:1});spark(G.x,G.y,color,40,12,7);
+  send({t:'hit',d});
+}
+function receive(m){
+  if(!m)return;
+  const now=performance.now();
+  if(m.t==='hit'&&!G.over&&!G.dead){
+    const d=Math.min(Math.max(Number(m.d)||0,0),400);
+    if(now-G.shield<400){boom(innerWidth/2,innerHeight*.7,MC);noise(.3,2500,.5);G.msg='Seu escudo bloqueou!';send({t:'block'});}
+    else{G.me=Math.max(0,G.me-d);G.flash=.5;G.color='#ff0033';shake=16;noise(.5,150,.9);G.msg='Você foi atingido! -'+d;
+      if(!G.me){G.over=now;G.msg='';noise(.25,300,1.2);sound(170,45,.4,'sine');}}
+    send({t:'hp',v:G.me});
+  }
+  if(m.t==='block'){G.msg='Seu amigo bloqueou!';G.guard=now+600;}
+  if(m.t==='hp'){G.hp=Math.min(1000,Math.max(0,Number(m.v)||0));
+    if(!G.hp&&!G.dead){G.dead=now;S.coins+=50;S.xp+=100;if(S.xp>=S.lv*100){S.xp=0;S.lv++;}save();G.msg='Vitória! Toque para revanche';sound(150,900,1.2,'triangle');}}
+  if(m.t==='again'){reset();G.msg='Revanche!';}
+}
+const say=t=>$('state').textContent=t;
+function link(c){
+  conn=c;
+  c.on('open',()=>{reset();G.msg='Duelo começou!';$('room').style.display='none';send({t:'hp',v:G.me});});
+  c.on('data',receive);
+  c.on('close',()=>{conn=null;rv.srcObject=null;G.msg='Seu amigo saiu';$('room').style.display='block';say('Crie ou entre em outra sala');});
+}
+function media(c){call=c;c.on('stream',st=>{rv.srcObject=st;rv.play().catch(()=>{});});}
+function room(code){
+  if(!window.Peer){say('Sem internet para o duelo. Feche e abra de novo.');return;}
+  if(peer)peer.destroy();
+  const host=!code,num=code||String(100000+Math.random()*900000|0),id='rastro-arcane-'+num;
+  say('Conectando…');
+  peer=host?new Peer(id,window.PEERCFG):new Peer(window.PEERCFG);
+  peer.on('open',()=>{
+    if(host)say('Código da sala: '+num+'. Passe para o seu amigo.');
+    else{link(peer.connect(id,{reliable:true}));media(peer.call(id,video.srcObject));}
+  });
+  peer.on('connection',c=>{if(conn&&conn.open)c.close();else link(c);});
+  peer.on('call',c=>{if(!conn||c.peer!==conn.peer||(call&&call.open)){c.close();return;}c.answer(video.srcObject);media(c);});
+  peer.on('error',e=>say(e.type==='peer-unavailable'?'Sala não encontrada. Confira o código.':'Falha na conexão. Tente de novo.'));
 }
 function oval(x,y,rx,ry,color){g.fillStyle=color;g.beginPath();g.ellipse(x,y,rx,ry,0,0,7);g.fill();}
 function enemy(now,W,H){
-  const R=G.R=Math.min(W,H)*.14,low=G.hp<300,since=now-G.hit;
-  G.x=W/2+Math.sin(now/(low?600:1100))*W*.27;
-  G.y=H*.3+Math.sin(now/400)*8-(since<250?(250-since)*.12:0);
-  const fade=G.dead?Math.max(0,1-(now-G.dead)/1500):1;
-  if(!fade)return;
-  const x=G.x+(since<250?(Math.random()-.5)*16:0),y=G.y,sw=Math.sin(now/250)*R*.12;
-  g.save();g.globalAlpha=fade;
-  if(G.dead){g.translate(x,y);g.rotate((1-fade)*1.5);g.scale(fade,fade);g.translate(-x,-y);}
-  g.shadowColor=low?'#ff2d55':'#a64dff';g.shadowBlur=25;
-  const cape=g.createLinearGradient(0,y-R,0,y+R*2);cape.addColorStop(0,'#3b1466');cape.addColorStop(1,'#0a0312');
-  g.fillStyle=cape;g.beginPath();g.moveTo(x,y-R*.6);
-  g.quadraticCurveTo(x+R*1.3,y,x+R*1.1+sw,y+R*1.9);
-  for(let i=3;i>=-4;i--)g.lineTo(x+i*R*.27+sw,y+R*(i%2?1.55:1.9));
-  g.quadraticCurveTo(x-R*1.3,y,x,y-R*.6);g.fill();
-  g.fillStyle='#24103f';g.beginPath();g.moveTo(x-R*.75,y-R*.25);g.quadraticCurveTo(x,y-R*1.9,x+R*.75,y-R*.25);g.quadraticCurveTo(x,y+R*.2,x-R*.75,y-R*.25);g.fill();
-  oval(x,y-R*.45,R*.38,R*.42,'#05010a');
-  g.strokeStyle='#e8b84a';g.lineWidth=4;g.beginPath();g.moveTo(x-R*.6,y);g.lineTo(x,y+R*.45);g.lineTo(x+R*.6,y);g.stroke();
-  const eye=since<250?'#fff':low?'#ff3355':'#7dffea';
-  for(const k of [-1,1]){
-    oval(x+k*R*.16,y-R*.48,R*.09,R*.045,eye);
-    const hx=x+k*R*1.25,hy=y+R*.45+k*sw-(G.next-now<600?R*.7:0);
-    oval(hx,hy,R*.17,R*.17,'#6b3fa0');glow(hx,hy,R*(G.next-now<600?.5:.22),eye);
-  }
-  glow(x,y+R*.45,R*.25,low?'#ff2d55':'#a64dff');
-  if(now<G.guard){g.strokeStyle='#7dffea';g.lineWidth=5;g.beginPath();g.arc(x,y+R*.3,R*1.6,0,7);g.stroke();}
-  g.restore();
+  const R=G.R=Math.min(W,H)*.19;G.x=W/2;G.y=H*.28;
+  if(!conn||!conn.open||!rv.videoWidth)return;
+  g.save();g.beginPath();g.arc(G.x,G.y,R,0,7);g.clip();
+  const k=2*R/Math.min(rv.videoWidth,rv.videoHeight),w=rv.videoWidth*k,h=rv.videoHeight*k;
+  g.drawImage(rv,G.x-w/2,G.y-h/2,w,h);g.restore();
+  g.strokeStyle=now<G.guard?'#7dffea':'#ff3d6e';g.lineWidth=now<G.guard?10:4;g.beginPath();g.arc(G.x,G.y,R,0,7);g.stroke();
 }
+function path(pts){g.beginPath();pts.forEach((q,i)=>i?g.lineTo(q[0],q[1]):g.moveTo(q[0],q[1]));g.closePath();}
 function bar(y,v,max,color,label,W){
-  g.fillStyle='rgba(0,0,0,.65)';g.fillRect(16,y,W-32,20);
-  g.fillStyle=color;g.fillRect(16,y,(W-32)*v/max,20);
-  g.fillStyle='#fff';g.font='bold 13px system-ui';g.textAlign='center';g.fillText(label+' '+Math.ceil(v)+'/'+max,W/2,y+15);
+  const x=12,cy=y+10,x0=x+44,x1=W-30,len=x1-x0,fill=len*Math.max(v,0)/max;
+  g.save();g.lineJoin='miter';
+  path([[x0-8,cy-11],[x1,cy-11],[x1+18,cy],[x1,cy+11],[x0-8,cy+11]]);
+  g.fillStyle='rgba(3,10,16,.85)';g.fill();g.shadowColor=color;g.shadowBlur=10;g.strokeStyle=color;g.lineWidth=2;g.stroke();
+  const gr=g.createLinearGradient(x0,0,x0+Math.max(fill,1),0);gr.addColorStop(0,color);gr.addColorStop(1,'#fff');
+  g.fillStyle=gr;g.fillRect(x0,cy-4,fill,8);
+  path([[x1+18,cy-6],[x1+24,cy],[x1+18,cy+6],[x1+12,cy]]);g.fillStyle=color;g.fill();
+  path([[x,cy],[x+10,cy-19],[x+32,cy-19],[x+42,cy],[x+32,cy+19],[x+10,cy+19]]);
+  g.fillStyle='#07121c';g.fill();g.stroke();g.shadowBlur=0;
+  const mx=x+21;g.fillStyle=color;
+  if(label==='Energia')path([[mx+3,cy-13],[mx-8,cy+2],[mx-1,cy+2],[mx-4,cy+13],[mx+8,cy-3],[mx+1,cy-3]]);
+  else if(label==='Sua vida'){g.beginPath();g.moveTo(mx,cy+11);g.bezierCurveTo(mx-20,cy-2,mx-9,cy-17,mx,cy-6);g.bezierCurveTo(mx+9,cy-17,mx+20,cy-2,mx,cy+11);}
+  else path([[mx-12,cy-13],[mx-4,cy-6],[mx+4,cy-6],[mx+12,cy-13],[mx+9,cy+3],[mx,cy+13],[mx-9,cy+3]]);
+  g.fill();
+  g.font='bold 11px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#000';
+  const t=label+'  '+Math.ceil(v)+'/'+max;g.strokeText(t,(x0+x1)/2,cy-14);g.fillStyle='#fff';g.fillText(t,(x0+x1)/2,cy-14);
+  g.restore();
 }
 function combat(now,W,H){
   const dt=Math.min(now-(G.t||now),100)/1000;G.t=now;
   const on=!G.dead&&!G.over;
   if(on){
     G.en=Math.min(100,G.en+12*dt);
-    if(!G.next)G.next=now+4000;
-    if(now>G.next){G.next=now+(G.hp<300?2000:3200);G.orbs.push({x:G.x,y:G.y,t:0});sound(120,400,.5,'sawtooth');}
   }
-  for(const o of G.orbs){
-    o.t+=dt/1.6;const x=o.x+(W/2-o.x)*o.t,y=o.y+(H*.75-o.y)*o.t;
-    glow(x,y,20+o.t*45,'#a000ff');spark(x,y,'#b44dff',2,3,4);
-    if(o.t>=1){
-      if(now-G.shield<250){boom(x,y,'#b69cff');noise(.3,2500,.5);G.msg='Escudo bloqueou e refletiu!';damage(60,'#b69cff',now);}
-      else{G.me=Math.max(0,G.me-20);G.flash=.5;G.color='#ff0033';noise(.5,150,.9);G.msg='Você foi atingido! -20';
-        if(!G.me){G.over=now;G.msg='Derrota. Toque para renascer';}}
-    }
-  }
-  G.orbs=G.orbs.filter(o=>o.t<1&&!G.dead&&!G.over);
   if(G.flash>0){g.globalAlpha=G.flash*.5;g.fillStyle=G.color;g.fillRect(0,0,W,H);g.globalAlpha=1;G.flash-=dt*2;}
   g.font='bold 24px system-ui';g.textAlign='center';
   for(const t of G.txt){t.y-=50*dt;t.life-=dt;g.fillStyle=t.color;g.fillText(t.v,t.x,t.y);}
   G.txt=G.txt.filter(t=>t.life>0);
-  bar(48,G.hp,G.max,'#d6284f','Guardião',W);bar(H-110,G.me,100,'#1fae5b','Sua vida',W);bar(H-84,G.en,100,'#2479e0','Energia',W);
-  g.font='bold 15px system-ui';g.fillStyle='#fff';g.fillText(G.msg,W/2,92);g.fillText('Nível '+S.lv+'  •  🪙 '+S.coins,W/2,H-120);
+  bar(48,G.hp,G.max,'#ff3d6e','Amigo',W);bar(H-112,G.me,1000,'#19f0b4','Sua vida',W);bar(H-68,G.en,100,'#2fd8ff','Energia',W);
+  g.font='bold 15px system-ui';g.fillStyle='#fff';g.fillText(G.msg,W/2,92);g.fillText('Nível '+S.lv+'  •  🪙 '+S.coins,W/2,H-142);
+  if(G.over){
+    g.save();g.fillStyle='rgba(0,0,0,'+Math.min(.85,(now-G.over)/900)+')';g.fillRect(0,0,W,H);
+    g.textAlign='center';g.fillStyle='#ff3d6e';g.font='900 '+Math.min(52,W*.13)+'px system-ui';g.fillText('SE FERROU!',W/2,H*.48);
+    g.fillStyle='#fff';g.font='16px system-ui';g.fillText('Toque para revanche',W/2,H*.48+40);g.restore();
+    $('hud').textContent='';
+  }
 }
-c.onclick=e=>{if((G.dead&&performance.now()-G.dead>1500)||G.over)reset();else if(e.clientY>110&&e.clientY<innerHeight-140)lamp={x:e.clientX,y:e.clientY,t:0};};
-$('potion').onclick=()=>{if(S.coins<30||G.me>=100||G.over){G.msg='Poção: 30 moedas, com vida incompleta';return;}S.coins-=30;G.me=Math.min(100,G.me+50);save();G.msg='Poção: +50 de vida';};
+c.onclick=e=>{if((G.dead&&performance.now()-G.dead>1500)||(G.over&&performance.now()-G.over>1500)){reset();send({t:'again'});}else if(e.clientY>110&&e.clientY<innerHeight-140)lamp={x:e.clientX,y:e.clientY,t:0};};
+$('potion').onclick=()=>{if(S.coins<30||G.me>=1000||G.over){G.msg='Poção: 30 moedas, com vida incompleta';return;}S.coins-=30;G.me=Math.min(1000,G.me+300);send({t:'hp',v:G.me});save();G.msg='Poção: +300 de vida';};
 $('staff').onclick=()=>{if(S.staff||S.coins<100){G.msg=S.staff?'Você já tem o cajado':'Cajado: 100 moedas';return;}S.coins-=100;S.staff=1;save();G.msg='Cajado comprado: +25% de dano';};
 $('night').onclick=()=>night=!night;
 function sky(W,H){
@@ -380,7 +413,7 @@ function loop(now){
     const r=Math.min(b.r,45)*(1+(1-b.life)*.6);
     flame(b.x,b.y,r*.5,4);glow(b.x,b.y,r*.8,'#ff4500');spark(b.x,b.y,'#ff8c1a',4,9,4);
     if(b.life<=0){b.x=b.tx;b.y=b.ty;boom(b.x,b.y,'#ff9a1f');flame(b.x,b.y,35,14);sound(120,30,.5,'triangle');noise(.7,250,.8);
-      if(Math.hypot(b.x-G.x,b.y-G.y)<G.R*1.6)damage(150,'#ff8c1a',now);else G.msg='O Guardião desviou!';}
+      if(Math.hypot(b.x-G.x,b.y-G.y)<G.R*1.6)damage(150,'#ff8c1a',now);}
   }
   parts=parts.filter(p=>p.life>0).slice(-600);
   for(const p of parts){
@@ -391,7 +424,7 @@ function loop(now){
   effects();
   g.globalAlpha=1;g.globalCompositeOperation='source-over';
   if(detector)combat(now,W,H);
-  $('hud').textContent=!detector?'Despertando a magia…':names.filter(Boolean).join(' • ')||(hands.length?'Faça um gesto':'Mostre sua mão para a câmera');
+  $('hud').textContent=G.over?'':!detector?'Despertando a magia…':names.filter(Boolean).join(' • ')||(hands.length?'Faça um gesto':'Mostre sua mão para a câmera');
 }
 </script>
 </body>
